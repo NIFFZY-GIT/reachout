@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Pusher from "pusher-js";
+import { compressChatImage, type CompressedImage } from "@/lib/image-compression";
 import {
   Archive,
   ArchiveRestore,
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Filter,
+  ImagePlus,
   Inbox,
   Info,
   KeyRound,
@@ -165,6 +167,7 @@ export default function AdminPage() {
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [confirmDeleteNoteId, setConfirmDeleteNoteId] = useState<string | null>(null);
   const [sendError, setSendError] = useState("");
+  const [selectedImage, setSelectedImage] = useState<CompressedImage | null>(null);
   const [updatingFlag, setUpdatingFlag] = useState(false);
   const [forcingLogout, setForcingLogout] = useState(false);
   const [forceLogoutError, setForceLogoutError] = useState("");
@@ -185,6 +188,7 @@ export default function AdminPage() {
   const typingTimer = useRef<number | null>(null);
   const lastTypingSentAt = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = (smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
@@ -260,6 +264,8 @@ export default function AdminPage() {
       setNewPassword("");
       setPasswordResetError("");
       setPasswordResetSuccess("");
+      setSelectedImage(null);
+      if (imageInput.current) imageInput.current.value = "";
     }
     const cursor = incremental ? lastDetailAt.current : null;
     const query = cursor ? `?after=${encodeURIComponent(cursor)}` : "";
@@ -416,20 +422,35 @@ export default function AdminPage() {
     }, value.trim() ? 1600 : 0);
   }
 
+  async function selectImage(file: File | undefined) {
+    if (!file) return;
+    setSendError("");
+    try {
+      const compressed = await compressChatImage(file);
+      setSelectedImage(compressed);
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "The image could not be read. Please try again.");
+    }
+  }
+
   async function send() {
-    if (!selected || !text.trim() || sending) return;
+    if (!selected || (!text.trim() && !selectedImage) || sending) return;
     const conversationId = selected;
     const outgoing = text.trim();
+    const image = selectedImage;
     const pending: AdminMessage = {
       id: `pending-${Date.now()}`,
       senderRole: "ADMIN",
-      text: outgoing,
+      text: image?.dataUrl || outgoing,
+      messageType: image ? "IMAGE" : "TEXT",
       createdAt: new Date().toISOString(),
       isRead: false,
     };
     setSending(true);
     setSendError("");
     setText("");
+    setSelectedImage(null);
+    if (imageInput.current) imageInput.current.value = "";
     setDetail((current) =>
       current
         ? {
@@ -445,7 +466,7 @@ export default function AdminPage() {
       const response = await fetch(`/api/conversations/${conversationId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: outgoing }),
+        body: JSON.stringify(image ? { text: outgoing, image: image.dataUrl } : { text: outgoing }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
@@ -485,6 +506,7 @@ export default function AdminPage() {
           : current,
       );
       setText(outgoing);
+      setSelectedImage(image);
       setSendError(error instanceof Error ? error.message : "Message wasn't sent. Please try again.");
     } finally {
       setSending(false);
@@ -1362,8 +1384,46 @@ export default function AdminPage() {
                   ))}
                 </div>
 
+                {selectedImage && (
+                  <div className="mx-auto mb-2.5 flex max-w-3xl items-center gap-2 rounded-xl border border-[#2A3942] bg-[#182229] p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={selectedImage.dataUrl} alt="" className="size-14 rounded-lg object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-xs text-[#8696A0]">
+                      {selectedImage.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedImage(null);
+                        if (imageInput.current) imageInput.current.value = "";
+                      }}
+                      aria-label="Remove selected image"
+                      className="grid size-8 place-items-center rounded-full text-[#8696A0] transition hover:bg-white/10 hover:text-[#E9EDEF]"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+
                 {/* Chat Composer Input */}
                 <div className="mx-auto flex max-w-3xl items-end gap-2">
+                  <input
+                    ref={imageInput}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={(e) => void selectImage(e.target.files?.[0])}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => imageInput.current?.click()}
+                    disabled={sending}
+                    aria-label="Add image"
+                    title="Share an image"
+                    className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#2A3942] bg-[#202C33] text-[#8696A0] transition active:scale-95 hover:border-[#00A884]/40 hover:text-[#E9EDEF] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ImagePlus size={20} />
+                  </button>
                   <textarea
                     value={text}
                     onChange={(e) => updateReply(e.target.value)}
@@ -1380,7 +1440,7 @@ export default function AdminPage() {
                   />
                   <button
                     onClick={() => void send()}
-                    disabled={!text.trim() || sending}
+                    disabled={(!text.trim() && !selectedImage) || sending}
                     aria-label="Send reply"
                     className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#00A884] text-[#0B141A] shadow-[0_2px_12px_rgba(0,168,132,0.35)] transition duration-150 active:scale-95 hover:bg-[#02906f] disabled:cursor-not-allowed disabled:opacity-50"
                   >
