@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { isUserSessionTimeoutEnabled, requireAuth, touchSession } from "@/lib/auth";
+import { requireAuth, touchSession } from "@/lib/auth";
 
 export async function GET() {
   const session = await requireAuth();
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
   await touchSession();
   const sessionTimeoutEnabled =
-    session.user.role === "USER" &&
-    (session.user.autoLogoutEnabled ?? (await isUserSessionTimeoutEnabled()));
+    session.user.role === "USER" && session.user.autoLogoutEnabled;
   return NextResponse.json({
     authenticated: true,
     user: {

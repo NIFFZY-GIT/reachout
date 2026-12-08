@@ -4,15 +4,9 @@ import { prisma } from "@/lib/prisma";
 
 export async function POST() {
   const session = await getSessionForLogout();
-  if (session?.user.role === "USER") {
+  if (session?.user.role === "USER" && session.user.autoDeletionEnabled) {
     const now = new Date();
     await prisma.$transaction(async (tx) => {
-      const settings = await tx.appSetting.findUnique({
-        where: { id: "global" },
-        select: { userAutoDeletionEnabled: true },
-      });
-      if (!(settings?.userAutoDeletionEnabled ?? true)) return;
-
       const conversations = await tx.conversation.findMany({
         where: { userId: session.userId },
         select: { id: true },

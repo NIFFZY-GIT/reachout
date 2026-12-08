@@ -37,7 +37,8 @@ model User {
   email       String?        @unique
   passwordHash String
   role        Role           @default(USER)
-  autoLogoutEnabled Boolean?
+  autoLogoutEnabled   Boolean  @default(false)
+  autoDeletionEnabled Boolean  @default(true)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   lastSeen    DateTime?

@@ -20,11 +20,11 @@ export async function POST(
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    const settings = await tx.appSetting.findUnique({
-      where: { id: "global" },
-      select: { userAutoDeletionEnabled: true },
+    const userSettings = await tx.user.findUnique({
+      where: { id: conversation.userId },
+      select: { autoDeletionEnabled: true },
     });
-    const autoDeletionEnabled = settings?.userAutoDeletionEnabled ?? true;
+    const autoDeletionEnabled = userSettings?.autoDeletionEnabled ?? false;
     await tx.userSession.updateMany({
       where: { userId: conversation.userId, revokedAt: null },
       data: { revokedAt: now },

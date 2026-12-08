@@ -18,11 +18,11 @@ export async function GET(request: NextRequest) {
     const activeConversation = conversation;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
-      const settings = await tx.appSetting.findUnique({
-        where: { id: "global" },
-        select: { userAutoDeletionEnabled: true },
+      const userSettings = await tx.user.findUnique({
+        where: { id: session.userId },
+        select: { autoDeletionEnabled: true },
       });
-      const autoDeletionEnabled = settings?.userAutoDeletionEnabled ?? true;
+      const autoDeletionEnabled = userSettings?.autoDeletionEnabled ?? false;
       if (activeConversation.deletionStatus !== "NONE" && activeConversation.deletionScheduledAt) {
         const logoutAt = new Date(activeConversation.deletionScheduledAt.getTime() - 10 * 60 * 1000);
         if (autoDeletionEnabled) {

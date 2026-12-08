@@ -30,10 +30,6 @@ export async function GET(
     select: { id: true },
   });
   const conversationIds = siblingConversations.map((conversation) => conversation.id);
-  const settings = await prisma.appSetting.findUnique({
-    where: { id: "global" },
-    select: { userSessionTimeoutEnabled: true },
-  });
   await prisma.$transaction([
     prisma.adminMessage.updateMany({
       where: { conversationId: { in: conversationIds }, senderRole: "USER", isRead: false },
@@ -57,6 +53,7 @@ export async function GET(
           username: true,
           email: true,
           autoLogoutEnabled: true,
+          autoDeletionEnabled: true,
           sessions: {
             where: { revokedAt: null, expiresAt: { gt: now } },
             orderBy: { expiresAt: "desc" },
@@ -91,7 +88,8 @@ export async function GET(
         id: user.id,
         username: user.username,
         email: user.email,
-        autoLogoutEnabled: user.autoLogoutEnabled ?? settings?.userSessionTimeoutEnabled ?? false,
+        autoLogoutEnabled: user.autoLogoutEnabled,
+        autoDeletionEnabled: user.autoDeletionEnabled,
       },
       userSessionExpiresAt: user.sessions[0]?.expiresAt ?? null,
       userIsTyping:

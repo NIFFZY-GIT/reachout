@@ -22,7 +22,7 @@ export default function DataDeletionPage() {
         </div>
         <div className="space-y-5 sm:space-y-6 rounded-2xl border border-[#222E35] bg-[#111B21] p-4 sm:p-6 md:p-8 text-xs sm:text-sm leading-relaxed sm:leading-7 text-[#8696A0] shadow-xl">
           <p>
-            An administrator can enable or disable automatic deletion of user-visible conversation records on sign-out. When enabled, records are scheduled for deletion after a 10-minute grace period and the chat interface is cleared immediately upon sign-out.
+            An administrator can enable or disable automatic deletion of user-visible conversation records separately for each user. When enabled, records are scheduled for deletion after a 10-minute grace period and the chat interface is cleared immediately upon sign-out.
           </p>
           <p>
             When automatic deletion is enabled, our background deletion worker permanently removes user-facing message records after the grace period. Disabling automatic deletion cancels queued deletions.

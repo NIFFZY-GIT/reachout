@@ -2,51 +2,20 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { Prisma, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 
 export const SESSION_COOKIE = "reachout_session";
 export const SESSION_TTL_MS = 10 * 60 * 1000;
 export const SESSION_UNTIMED_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const SESSION_LOGOUT_GRACE_MS = 60 * 1000;
-let sessionTimeoutSettingsTableMissingLogged = false;
 
-export function isSessionTimeoutSettingsTableMissing(error: unknown) {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2021"
-  );
-}
-
-export async function isUserSessionTimeoutEnabled(userId?: string) {
-  if (userId) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { autoLogoutEnabled: true },
-    });
-    if (user?.autoLogoutEnabled !== null && user?.autoLogoutEnabled !== undefined) {
-      return user.autoLogoutEnabled;
-    }
-  }
-
-  try {
-    const settings = await prisma.appSetting.findUnique({
-      where: { id: "global" },
-      select: { userSessionTimeoutEnabled: true },
-    });
-    sessionTimeoutSettingsTableMissingLogged = false;
-    return settings?.userSessionTimeoutEnabled ?? false;
-  } catch (error) {
-    if (!isSessionTimeoutSettingsTableMissing(error)) throw error;
-    if (!sessionTimeoutSettingsTableMissingLogged) {
-      console.error(
-        "User session timeout is disabled because its database migration has not been applied.",
-        error,
-      );
-      sessionTimeoutSettingsTableMissingLogged = true;
-    }
-    return false;
-  }
+export async function isUserSessionTimeoutEnabled(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { autoLogoutEnabled: true },
+  });
+  return user?.autoLogoutEnabled ?? false;
 }
 
 export function hashToken(token: string) {

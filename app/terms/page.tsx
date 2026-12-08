@@ -28,7 +28,7 @@ export default function TermsPage() {
             Use the platform lawfully and respectfully. You must not impersonate an administrator or attempt to access another user&apos;s conversation or data.
           </p>
           <p>
-            Administrators may retain conversation history for support operations and safety. Automatic deletion of user-visible history after logout can be enabled or disabled by an administrator; administrative records remain subject to the platform&apos;s retention policies.
+            Administrators may retain conversation history for support operations and safety. Automatic deletion of user-visible history after logout is configurable per user; administrative records remain subject to the platform&apos;s retention policies.
           </p>
           <p>
             If you or someone around you is facing immediate danger or bodily harm, immediately contact your local emergency services or a crisis hotline.
