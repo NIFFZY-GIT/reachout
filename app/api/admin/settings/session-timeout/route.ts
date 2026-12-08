@@ -66,7 +66,7 @@ export async function PATCH(request: NextRequest) {
         where: {
           revokedAt: null,
           expiresAt: { gt: now },
-          user: { is: { role: "USER" } },
+          user: { is: { role: "USER", autoLogoutEnabled: null } },
         },
         data: { expiresAt },
       });

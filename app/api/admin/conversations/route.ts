@@ -15,6 +15,7 @@ export async function GET() {
           username: true,
           email: true,
           lastSeen: true,
+          autoLogoutEnabled: true,
           sessions: {
             where: { revokedAt: null, expiresAt: { gt: now } },
             orderBy: { expiresAt: "desc" },
@@ -26,6 +27,10 @@ export async function GET() {
       adminMessages: { orderBy: { createdAt: "desc" }, take: 1 },
       adminNotes: { orderBy: { createdAt: "desc" }, take: 3 },
     },
+  });
+  const settings = await prisma.appSetting.findUnique({
+    where: { id: "global" },
+    select: { userSessionTimeoutEnabled: true },
   });
   const latestByUser = new Map<string, (typeof conversations)[number]>();
   for (const conversation of conversations) {
@@ -69,6 +74,7 @@ export async function GET() {
           username: user.username,
           email: user.email,
           lastSeen: user.lastSeen,
+          autoLogoutEnabled: user.autoLogoutEnabled ?? settings?.userSessionTimeoutEnabled ?? false,
         },
         userSessionExpiresAt: user.sessions[0]?.expiresAt ?? null,
         userIsTyping:

@@ -19,8 +19,12 @@ export async function POST(
   }
 
   const now = new Date();
-  const deletedAt = new Date(now.getTime() + 10 * 60 * 1000);
   await prisma.$transaction(async (tx) => {
+    const settings = await tx.appSetting.findUnique({
+      where: { id: "global" },
+      select: { userAutoDeletionEnabled: true },
+    });
+    const autoDeletionEnabled = settings?.userAutoDeletionEnabled ?? true;
     await tx.userSession.updateMany({
       where: { userId: conversation.userId, revokedAt: null },
       data: { revokedAt: now },
@@ -31,8 +35,12 @@ export async function POST(
     await tx.conversation.update({
       where: { id: conversationId },
       data: {
-        deletionStatus: "PENDING",
-        deletionScheduledAt: deletedAt,
+        ...(autoDeletionEnabled
+          ? {
+              deletionStatus: "PENDING" as const,
+              deletionScheduledAt: new Date(now.getTime() + 10 * 60 * 1000),
+            }
+          : { deletionStatus: "NONE" as const, deletionScheduledAt: null }),
         userUnreadCount: 0,
         userTypingUntil: null,
       },

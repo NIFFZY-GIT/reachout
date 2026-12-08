@@ -37,6 +37,7 @@ model User {
   email       String?        @unique
   passwordHash String
   role        Role           @default(USER)
+  autoLogoutEnabled Boolean?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   lastSeen    DateTime?
@@ -133,4 +134,5 @@ model AdminNote {
 model AppSetting {
   id                         String  @id @default("global")
   userSessionTimeoutEnabled  Boolean @default(false)
+  userAutoDeletionEnabled    Boolean @default(true)
 }

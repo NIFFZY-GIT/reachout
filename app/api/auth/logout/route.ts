@@ -7,6 +7,12 @@ export async function POST() {
   if (session?.user.role === "USER") {
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      const settings = await tx.appSetting.findUnique({
+        where: { id: "global" },
+        select: { userAutoDeletionEnabled: true },
+      });
+      if (!(settings?.userAutoDeletionEnabled ?? true)) return;
+
       const conversations = await tx.conversation.findMany({
         where: { userId: session.userId },
         select: { id: true },

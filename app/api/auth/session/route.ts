@@ -6,7 +6,8 @@ export async function GET() {
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
   await touchSession();
   const sessionTimeoutEnabled =
-    session.user.role === "USER" && (await isUserSessionTimeoutEnabled());
+    session.user.role === "USER" &&
+    (session.user.autoLogoutEnabled ?? (await isUserSessionTimeoutEnabled()));
   return NextResponse.json({
     authenticated: true,
     user: {

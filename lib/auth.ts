@@ -18,7 +18,17 @@ export function isSessionTimeoutSettingsTableMissing(error: unknown) {
   );
 }
 
-export async function isUserSessionTimeoutEnabled() {
+export async function isUserSessionTimeoutEnabled(userId?: string) {
+  if (userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { autoLogoutEnabled: true },
+    });
+    if (user?.autoLogoutEnabled !== null && user?.autoLogoutEnabled !== undefined) {
+      return user.autoLogoutEnabled;
+    }
+  }
+
   try {
     const settings = await prisma.appSetting.findUnique({
       where: { id: "global" },
@@ -47,7 +57,7 @@ export async function createSession(userId: string, role: Role = "USER") {
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
   const timeoutEnabled =
-    role === "USER" ? await isUserSessionTimeoutEnabled() : false;
+    role === "USER" ? await isUserSessionTimeoutEnabled(userId) : false;
   const ttl =
     role === "ADMIN"
       ? ADMIN_SESSION_TTL_MS
@@ -59,7 +69,7 @@ export async function createSession(userId: string, role: Role = "USER") {
     data: { userId, sessionTokenHash: hashToken(token), expiresAt },
   });
   if (role === "USER") {
-    const currentTimeoutEnabled = await isUserSessionTimeoutEnabled();
+    const currentTimeoutEnabled = await isUserSessionTimeoutEnabled(userId);
     if (currentTimeoutEnabled !== timeoutEnabled) {
       const currentTtl = currentTimeoutEnabled
         ? SESSION_TTL_MS

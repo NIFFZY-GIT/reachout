@@ -28,7 +28,7 @@ export default function PrivacyPage() {
             Account sessions are managed securely in server-side database records. Passwords are cryptographically hashed and private chat pages are protected against browser persistence or public access.
           </p>
           <p>
-            When a user signs out or their session expires, user-visible chat records are scheduled for deletion after a 10-minute grace period. The administrator retains historical records required for support, administration, and safety under applicable retention policies.
+            Administrators can enable a 10-minute automatic sign-out timer for all users by default, or configure it for individual users. Automatic deletion of user-visible chat records after sign-out is also an administrator-controlled setting. The administrator retains historical records required for support, administration, and safety under applicable retention policies.
           </p>
           <p>
             Private conversations are not absolutely confidential. Safety, legal, regulatory, or emergency circumstances may require access or disclosure. ReachOut is not an emergency service and does not replace professional medical care.

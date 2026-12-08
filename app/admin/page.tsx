@@ -46,7 +46,12 @@ type Conversation = {
   userTypingUntil?: string | null;
   userIsTyping?: boolean;
   userSessionExpiresAt?: string | null;
-  user: { id: string; username: string; email?: string | null };
+  user: {
+    id: string;
+    username: string;
+    email?: string | null;
+    autoLogoutEnabled: boolean;
+  };
 };
 
 type AdminMessage = {
@@ -183,6 +188,11 @@ export default function AdminPage() {
   const [sessionTimeoutEnabled, setSessionTimeoutEnabled] = useState<boolean | null>(null);
   const [updatingSessionTimeout, setUpdatingSessionTimeout] = useState(false);
   const [sessionTimeoutError, setSessionTimeoutError] = useState("");
+  const [autoDeletionEnabled, setAutoDeletionEnabled] = useState<boolean | null>(null);
+  const [updatingAutoDeletion, setUpdatingAutoDeletion] = useState(false);
+  const [autoDeletionError, setAutoDeletionError] = useState("");
+  const [updatingUserTimeout, setUpdatingUserTimeout] = useState(false);
+  const [userTimeoutError, setUserTimeoutError] = useState("");
 
   const lastDetailAt = useRef<string | null>(null);
   const typingTimer = useRef<number | null>(null);
@@ -221,6 +231,39 @@ export default function AdminPage() {
   useEffect(() => {
     const timer = window.setInterval(() => setSessionClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadAutoDeletion = async () => {
+      try {
+        const response = await fetch("/api/admin/settings/auto-deletion", {
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.error || "Could not load the automatic-deletion setting.");
+        }
+        if (active) {
+          setAutoDeletionEnabled(data.enabled);
+          setAutoDeletionError("");
+        }
+      } catch (error) {
+        if (active) {
+          setAutoDeletionError(
+            error instanceof Error
+              ? error.message
+              : "Could not load the automatic-deletion setting.",
+          );
+        }
+      }
+    };
+    void loadAutoDeletion();
+    const timer = window.setInterval(loadAutoDeletion, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -771,6 +814,77 @@ export default function AdminPage() {
     }
   }
 
+  async function toggleAutoDeletion() {
+    if (autoDeletionEnabled === null || updatingAutoDeletion) return;
+    setUpdatingAutoDeletion(true);
+    setAutoDeletionError("");
+    try {
+      const response = await fetch("/api/admin/settings/auto-deletion", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !autoDeletionEnabled }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.error || "Could not update the automatic-deletion setting.");
+      }
+      setAutoDeletionEnabled(data.enabled);
+    } catch (error) {
+      setAutoDeletionError(
+        error instanceof Error
+          ? error.message
+          : "Could not update the automatic-deletion setting.",
+      );
+    } finally {
+      setUpdatingAutoDeletion(false);
+    }
+  }
+
+  async function toggleUserTimeout() {
+    if (!detail || updatingUserTimeout) return;
+    setUpdatingUserTimeout(true);
+    setUserTimeoutError("");
+    const userId = detail.conversation.user.id;
+    const enabled = !detail.conversation.user.autoLogoutEnabled;
+    try {
+      const response = await fetch(`/api/admin/users/${userId}/session-timeout`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.error || "Could not update this user's auto-logout setting.");
+      }
+      setDetail((current) =>
+        current
+          ? {
+              ...current,
+              conversation: {
+                ...current.conversation,
+                user: { ...current.conversation.user, autoLogoutEnabled: data.enabled },
+              },
+            }
+          : current,
+      );
+      setItems((current) =>
+        current.map((item) =>
+          item.user.id === userId
+            ? { ...item, user: { ...item.user, autoLogoutEnabled: data.enabled } }
+            : item,
+        ),
+      );
+    } catch (error) {
+      setUserTimeoutError(
+        error instanceof Error
+          ? error.message
+          : "Could not update this user's auto-logout setting.",
+      );
+    } finally {
+      setUpdatingUserTimeout(false);
+    }
+  }
+
   // Filtered list
   const filtered = items.filter((item) => {
     const matchesSearch = `${item.user.username} ${item.lastMessage || ""}`
@@ -917,6 +1031,46 @@ export default function AdminPage() {
           {sessionTimeoutError && (
             <p role="alert" className="border-b border-[#222E35] px-3 py-2 text-[11px] text-[#FF8A8A]">
               {sessionTimeoutError}
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-3 border-b border-[#222E35] px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#E9EDEF]">Automatic chat deletion</p>
+              <p className="mt-0.5 text-[10px] text-[#8696A0]">
+                {autoDeletionEnabled === true
+                  ? "User chat is cleared on sign-out."
+                  : autoDeletionEnabled === false
+                    ? "User chat is retained on sign-out."
+                    : "Loading deletion setting…"}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoDeletionEnabled === true}
+              aria-label="Automatic chat deletion"
+              onClick={() => void toggleAutoDeletion()}
+              disabled={autoDeletionEnabled === null || updatingAutoDeletion}
+              className={`relative h-7 w-14 shrink-0 rounded-full border transition disabled:cursor-wait disabled:opacity-60 ${
+                autoDeletionEnabled
+                  ? "border-[#00A884] bg-[#005C4B]"
+                  : "border-[#2A3942] bg-[#202C33]"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 grid size-5 place-items-center rounded-full text-[9px] font-bold transition-all ${
+                  autoDeletionEnabled
+                    ? "left-[30px] bg-[#00A884] text-[#0B141A]"
+                    : "left-0.5 bg-[#8696A0] text-[#0B141A]"
+                }`}
+              >
+                {updatingAutoDeletion ? <LoaderCircle size={12} className="animate-spin" /> : null}
+              </span>
+            </button>
+          </div>
+          {autoDeletionError && (
+            <p role="alert" className="border-b border-[#222E35] px-3 py-2 text-[11px] text-[#FF8A8A]">
+              {autoDeletionError}
             </p>
           )}
           {/* Search Bar */}
@@ -1066,7 +1220,7 @@ export default function AdminPage() {
                           {formatUserSessionTime(
                             item.userSessionExpiresAt,
                             sessionClock,
-                            sessionTimeoutEnabled,
+                            item.user.autoLogoutEnabled,
                           )}
                         </span>
                       </div>
@@ -1116,6 +1270,37 @@ export default function AdminPage() {
                     <p className="text-xs text-[#8696A0]">
                       {detail.conversation.user.email || "No email provided"}
                     </p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="text-[11px] text-[#8696A0]">10-minute auto logout</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={detail.conversation.user.autoLogoutEnabled}
+                        aria-label={`10-minute auto logout for @${detail.conversation.user.username}`}
+                        onClick={() => void toggleUserTimeout()}
+                        disabled={updatingUserTimeout}
+                        className={`relative h-5 w-10 shrink-0 rounded-full border transition disabled:cursor-wait disabled:opacity-60 ${
+                          detail.conversation.user.autoLogoutEnabled
+                            ? "border-[#00A884] bg-[#005C4B]"
+                            : "border-[#2A3942] bg-[#202C33]"
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 grid size-3.5 place-items-center rounded-full transition-all ${
+                            detail.conversation.user.autoLogoutEnabled
+                              ? "left-[21px] bg-[#00A884]"
+                              : "left-0.5 bg-[#8696A0]"
+                          }`}
+                        >
+                          {updatingUserTimeout ? <LoaderCircle size={10} className="animate-spin" /> : null}
+                        </span>
+                      </button>
+                    </div>
+                    {userTimeoutError && (
+                      <p role="alert" className="mt-1 text-[11px] text-[#FF8A8A]">
+                        {userTimeoutError}
+                      </p>
+                    )}
                     <p className="text-xs text-[#8696A0]">
                       {userIsTyping ? (
                         <span className="text-[#25D366] font-medium flex items-center gap-1">
@@ -1132,7 +1317,7 @@ export default function AdminPage() {
                       {formatUserSessionTime(
                         detail.conversation.userSessionExpiresAt,
                         sessionClock,
-                        sessionTimeoutEnabled,
+                        detail.conversation.user.autoLogoutEnabled,
                       )}
                     </p>
                   </div>
